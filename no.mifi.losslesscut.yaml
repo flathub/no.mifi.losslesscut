@@ -85,6 +85,9 @@ modules:
       - install run.sh /app/bin/run.sh
       - desktop-file-edit --set-key Exec --set-value /app/bin/run.sh  no.mifi.losslesscut.desktop
       - install -Dm 0644 no.mifi.losslesscut.desktop  /app/share/applications/no.mifi.losslesscut.desktop
+      # v3.69.0 links a screenshot on upstream's master, which upstream has since deleted (404),
+      # so the appstream screenshot check fails. Pin it to the tag. No-op once a release uses a different URL.
+      - sed -i 's#/lossless-cut/master/main_screenshot.jpg#/lossless-cut/v3.69.0/main_screenshot.jpg#' no.mifi.losslesscut.appdata.xml
       - install -Dm 0644 no.mifi.losslesscut.appdata.xml  /app/share/metainfo/no.mifi.losslesscut.appdata.xml
       - install -Dm 0644 src/renderer/src/icon.svg /app/share/icons/hicolor/scalable/apps/no.mifi.losslesscut.svg
 
