@@ -1,0 +1,113 @@
+name: Complete LosslessCut update
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Only check that generated-sources.json is reproduced exactly, do not push
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  # The external data checker only bumps the source archive URL and hash, so a
+  # flathubbot PR for a new LosslessCut release leaves generated-sources.json
+  # (offline Yarn and Electron sources) stale. This job regenerates it from the
+  # release's yarn.lock and pushes the result to the PR branch (complete-update.sh).
+  # PRs for libvips and ffmpeg do not change the release and are left alone.
+  complete:
+    # Bot branches (update-master-*) live in this repository; a fork PR could not be pushed to.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.user.login == 'flathubbot' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    # One run per PR branch; a newer bot push supersedes a running one
+    concurrency:
+      group: complete-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GENERATOR_REPO: https://github.com/flatpak/flatpak-builder-tools.git
+      GENERATOR_SHA: 9d86d336a39b9af38b86f114b6ce5820fe260f91
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Use the CI scripts from the base branch
+        # Bot branches are cut from whatever master was at the time; an older PR
+        # does not contain the scripts. Written to the work tree only, not the index.
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          git fetch --quiet --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${{ github.base_ref }}"
+          for f in complete-update.sh smoke-test.sh lint.sh; do
+            git show "FETCH_HEAD:$f" > "$f"
+            chmod +x "$f"
+          done
+      - name: Regenerate sources
+        if: ${{ !inputs.check }}
+        run: ./complete-update.sh
+      - name: Check that the generator reproduces generated-sources.json
+        if: ${{ inputs.check }}
+        run: ./complete-update.sh --check
+
+  # Builds the manifest, installs it and smoke tests the result; a failure here
+  # should block the merge. flatpak-builder-lint findings are only warnings.
+  verify:
+    needs: complete
+    # Also runs when `complete` was skipped (PRs that are not from the bot)
+    if: ${{ !cancelled() && needs.complete.result != 'failure' && !inputs.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        id: checkout
+        with:
+          # PRs from forks live in the fork, not in this repository
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          # After `complete` this is the commit it pushed
+          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Use the CI scripts from the base branch
+        # Bot branches are cut from whatever master was at the time; an older PR
+        # does not contain the scripts. Written to the work tree only, not the index.
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          git fetch --quiet --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${{ github.base_ref }}"
+          for f in complete-update.sh smoke-test.sh lint.sh; do
+            git show "FETCH_HEAD:$f" > "$f"
+            chmod +x "$f"
+          done
+      - name: Free disk space
+        run: |
+          # ffmpeg, Electron and node_modules together are big
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+          df -h /
+      - name: Install tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder jq xvfb imagemagick curl dbus
+          # bwrap needs unprivileged user namespaces, which Ubuntu 24.04 restricts via AppArmor
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+      - name: Build and install
+        run: >-
+          flatpak-builder --user --install --install-deps-from=flathub
+          --disable-rofiles-fuse --run-tests --force-clean
+          build-dir no.mifi.losslesscut.yaml
+      - name: Smoke test
+        run: dbus-run-session -- ./smoke-test.sh smoke-out
+      - name: Upload smoke test output
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-out
+          path: smoke-out
+          if-no-files-found: ignore
+      - name: Lint (warnings only)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: ./lint.sh

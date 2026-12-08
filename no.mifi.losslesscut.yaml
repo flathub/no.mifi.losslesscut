@@ -105,8 +105,9 @@ modules:
         x-checker-data:
           type: json
           url: https://api.github.com/repos/mifi/lossless-cut/releases/latest
-          version-query: .tag_name
-          url-query: .assets[] | select(.name=="" + $version + ".tar.xz") | .browser_download_url
+          # Releases carry no source tarball asset, so build the tag archive URL ourselves
+          version-query: .tag_name | sub("^v"; "")
+          url-query: '"https://github.com/mifi/lossless-cut/archive/v" + $version + ".tar.gz"'
 
       - type: script
         dest-filename: run.sh
