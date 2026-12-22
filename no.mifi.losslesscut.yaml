@@ -52,8 +52,8 @@ modules:
         buildsystem: meson
         sources:
           - type: archive
-            url: https://github.com/libvips/libvips/releases/download/v8.18.5/vips-8.18.5.tar.xz
-            sha512: 0351887a74f530a8c1f46093e305cff245bd90473f3016e83de550d102f3631da3d2351d055f9ade8b440e636c4aa20b42ed0bc9eec952a440ef668d2ecdd45d
+            url: https://github.com/libvips/libvips/releases/download/v8.19.0/vips-8.19.0.tar.xz
+            sha512: 668538ae53a6d8a5557e8ffee8aa3e09ff4eab09c3644fab5538fc99512643ae1abcac12b77f6ee3aa6e84c47391c903c27bd1b3db77e7c0e07020e2902bc946
             x-checker-data:
               type: json
               url: https://api.github.com/repos/libvips/libvips/releases/latest
@@ -100,8 +100,8 @@ modules:
 
     sources:
       - type: archive
-        url: https://github.com/mifi/lossless-cut/archive/v3.69.0.tar.gz
-        sha512: 4f4a04b38a05d70fa9fbe3b916464c50e16e3302ee9c07ba015e3b99b3eccc82934a0879487c92a1acdcf8bc1f0d33809f4299f86235b8702b3b4ab1b8ecb67c
+        url: https://github.com/mifi/lossless-cut/archive/v3.70.2.tar.gz
+        sha512: c4a067bd50cc07196806edb47298a3bf24c563edacb221cc3b7815dd657205bad050474b68f1b307078a12a7ead7f32b2af2ea7eb9ed1879c35875e92311505d
         x-checker-data:
           type: json
           url: https://api.github.com/repos/mifi/lossless-cut/releases/latest
